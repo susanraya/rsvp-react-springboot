@@ -2,6 +2,474 @@
 openapi: 3.1.0
 info:
   title: rsvp react springboot
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate and return an opaque session token in the body.
+      description: Authenticate and return an opaque session token in the body.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: 200 { token, expiresAt } or 401 generic error
+  /auth/logout:
+    post:
+      summary: Revoke the current session token.
+      description: Revoke the current session token.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: (none)
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /auth/password-reset/confirm:
+    post:
+      summary: Set a new hashed password and revoke all existing sessions.
+      description: Set a new hashed password and revoke all existing sessions.
+      operationId: post_auth_password_reset_confirm
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ token, newPassword }'
+      responses:
+        '200':
+          description: 200 ok or 400 expired/used/invalid
+  /auth/password-reset/request:
+    post:
+      summary: Send a time-limited reset link if the email matches an account.
+      description: Send a time-limited reset link if the email matches an account.
+      operationId: post_auth_password_reset_request
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email }'
+      responses:
+        '200':
+          description: 202 accepted (no disclosure of registration)
+  /auth/resend-verification:
+    post:
+      summary: Resend the verification email for an unverified account.
+      description: Resend the verification email for an unverified account.
+      operationId: post_auth_resend_verification
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email }'
+      responses:
+        '200':
+          description: 202 accepted (no disclosure)
+  /auth/signup:
+    post:
+      summary: Create an organiser account and send a verification email.
+      description: Create an organiser account and send a verification email.
+      operationId: post_auth_signup
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: 201 { organiserId } or 409 email already registered or 422
+            validation errors
+  /auth/verify-email:
+    post:
+      summary: Mark the organiser email verified from a valid link token.
+      description: Mark the organiser email verified from a valid link token.
+      operationId: post_auth_verify_email
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ token }'
+      responses:
+        '200':
+          description: '200 { verified: true } or 400 invalid/expired'
+  /events:
+    get:
+      summary: List only the signed-in organiser's events with current count and maximum.
+      description: List only the signed-in organiser's events with current count and
+        maximum.
+      operationId: get_events
+      parameters: []
+      responses:
+        '200':
+          description: 200 [ { id, name, eventDate, place, guestCount, maxGuests,
+            status } ]
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create an event owned by the signed-in organiser with its own public
+        link.
+      description: Create an event owned by the signed-in organiser with its own public
+        link.
+      operationId: post_events
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ name, eventDate, place, maxGuests }'
+      responses:
+        '200':
+          description: 201 { id, publicToken } or 422 validation errors
+      security:
+      - bearerAuth: []
+  /events/{id}:
+    get:
+      summary: Get one owned event with guest list and count.
+      description: Get one owned event with guest list and count.
+      operationId: get_events_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 { event, guests:[{name,email}], guestCount } or 404
+      security:
+      - bearerAuth: []
+    put:
+      summary: Edit event details and email current guests about the change.
+      description: Edit event details and email current guests about the change.
+      operationId: put_events_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ name, eventDate, place, maxGuests }'
+      responses:
+        '200':
+          description: 200 updated or 404 or 422
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Cancel/delete an owned event and email guests it is cancelled.
+      description: Cancel/delete an owned event and email guests it is cancelled.
+      operationId: delete_events_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /events/{id}/guests/export:
+    get:
+      summary: Download the current guest list as a CSV for that event only.
+      description: Download the current guest list as a CSV for that event only.
+      operationId: get_events_id_guests_export
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 text/csv with name,email rows (headers only when empty)
+      security:
+      - bearerAuth: []
+  /events/{id}/guests/{rsvpId}:
+    delete:
+      summary: Remove a single guest, lowering the count and freeing a spot.
+      description: Remove a single guest, lowering the count and freeing a spot.
+      operationId: delete_events_id_guests_rsvpid
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: rsvpId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 or 404
+      security:
+      - bearerAuth: []
+  /events/{id}/guests/{rsvpId}/data:
+    delete:
+      summary: Erase a guest's personal data on request (GDPR right to erasure).
+      description: Erase a guest's personal data on request (GDPR right to erasure).
+      operationId: delete_events_id_guests_rsvpid_data
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: rsvpId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: '204'
+      security:
+      - bearerAuth: []
+  /public/events/{token}:
+    get:
+      summary: Public event details and remaining capacity only; never other guests'
+        data.
+      description: Public event details and remaining capacity only; never other guests'
+        data.
+      operationId: get_public_events_token
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 { name, eventDate, place, remaining, full, cancelled }
+            or 404 cannot be found
+  /public/events/{token}/rsvps:
+    post:
+      summary: Record a guest RSVP with consent, enforcing capacity and per-event
+        email uniqueness.
+      description: Record a guest RSVP with consent, enforcing capacity and per-event
+        email uniqueness.
+      operationId: post_public_events_token_rsvps
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ name, email, consent }'
+      responses:
+        '200':
+          description: 201 confirmed or 409 full/duplicate or 422 validation/consent
+            missing
+  /public/rsvps/withdraw:
+    post:
+      summary: Withdraw an RSVP via its withdrawal token, freeing a spot.
+      description: Withdraw an RSVP via its withdrawal token, freeing a spot.
+      operationId: post_public_rsvps_withdraw
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ withdrawalToken }'
+      responses:
+        '200':
+          description: 200 withdrawn or 200 nothing to withdraw
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    organisers:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        password_hash:
+          type: string
+        email_verified:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - password_hash
+      - email_verified
+      - created_at
+    sessions:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organiser_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - organiser_id
+      - token
+      - created_at
+      - expires_at
+    email_verification_tokens:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organiser_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        used_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - organiser_id
+      - token
+      - expires_at
+    password_reset_tokens:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organiser_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        used_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - organiser_id
+      - token
+      - expires_at
+    events:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organiser_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        event_date:
+          type: string
+          format: date
+        place:
+          type: string
+        max_guests:
+          type: integer
+        public_token:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - organiser_id
+      - name
+      - event_date
+      - place
+      - max_guests
+      - public_token
+      - status
+      - created_at
+    rsvps:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        guest_name:
+          type: string
+        guest_email:
+          type: string
+        withdrawal_token:
+          type: string
+        consent_given:
+          type: boolean
+        consent_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - event_id
+      - guest_name
+      - guest_email
+      - withdrawal_token
+      - consent_given
+      - consent_at
+      - created_at
